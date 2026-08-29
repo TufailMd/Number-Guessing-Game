@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SIGNAL HUNTER — Number Guessing Game</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #050807;
+    --panel: #0a1310;
+    --screen: #081210;
+    --grid: #14261c;
+    --green: #3dff8a;
+    --green-dim: #1c5c3a;
+    --amber: #ffb020;
+    --red: #ff4d5e;
+    --text: #c9e8d6;
+    --text-dim: #5f8a76;
+    --bezel: #121a16;
+  }
+
+  *{ box-sizing: border-box; }
+
+  html, body{
+    margin: 0;
+    min-height: 100vh;
+    background:
+      radial-gradient(ellipse at 50% -10%, #0d1a14 0%, var(--bg) 55%);
+    color: var(--text);
+    font-family: 'Space Grotesk', sans-serif;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 28px 16px;
+  }
+
+  .device{
+    width: 100%;
+    max-width: 460px;
+    background: linear-gradient(160deg, #141f19, var(--bezel) 60%);
+    border-radius: 22px;
+    padding: 18px;
+    box-shadow:
+      0 30px 60px -20px rgba(0,0,0,0.7),
+      inset 0 1px 0 rgba(255,255,255,0.04),
+      inset 0 0 0 1px rgba(255,255,255,0.03);
+    position: relative;
+  }
+
+  .device::before{
+    content: "";
+    position: absolute;
+    top: 14px; left: 50%;
+    transform: translateX(-50%);
+    width: 46px; height: 4px;
+    border-radius: 3px;
+    background: repeating-linear-gradient(90deg, #2a3a32 0 4px, transparent 4px 8px);
+    opacity: .6;
+  }
+
+  .topbar{
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 6px 14px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    color: var(--text-dim);
+    text-transform: uppercase;
+  }
+
+  .topbar .brand{
+    color: var(--green);
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .dot{
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 8px var(--green);
+    animation: blink 2.4s ease-in-out infinite;
+  }
+  @keyframes blink{ 0%,100%{opacity:1} 50%{opacity:.35} }
+
+  .screen{
+    background:
+      radial-gradient(circle at 50% 42%, #0c1e16 0%, var(--screen) 70%);
+    border-radius: 14px;
+    padding: 18px 18px 14px;
+    position: relative;
+    overflow: hidden;
+    box-shadow: inset 0 0 40px rgba(0,0,0,0.65), inset 0 0 0 1px #182a20;
+  }
+
+  .scanlines{
+    position: absolute; inset: 0;
+    background: repeating-linear-gradient(
+      to bottom, rgba(255,255,255,0.025) 0px, rgba(255,255,255,0.025) 1px,
+      transparent 1px, transparent 3px
+    );
+    pointer-events: none;
+    mix-blend-mode: overlay;
+  }
+
+  .radar-wrap{
+    position: relative;
+    width: 100%;
+    max-width: 300px;
+    margin: 4px auto 10px;
+    aspect-ratio: 1/1;
+  }
+
+  svg.radar{ width: 100%; height: 100%; display:block; }
+
+  .ring{ fill: none; stroke: var(--grid); stroke-width: 1; }
+  .crosshair{ stroke: var(--grid); stroke-width: 1; }
+
+  .sweep{
+    transform-origin: 150px 150px;
+    animation: spin 3.6s linear infinite;
+  }
+  @keyframes spin{ to{ transform: rotate(360deg); } }
+
+  .blip{ opacity: 0; animation: pop .5s ease forwards; }
+  @keyframes pop{
+    0%{ opacity: 0; r: 1; }
+    40%{ opacity: 1; }
+    100%{ opacity: .9; }
+  }
+
+  .blip-ping{
+    animation: ping 1s ease-out forwards;
+  }
+  @keyframes ping{
+    0%{ opacity: .9; stroke-width: 2; }
+    100%{ opacity: 0; stroke-width: 0.2; }
+  }
+
+  .center-target{
+    fill: var(--green);
+    filter: drop-shadow(0 0 6px var(--green));
+  }
+
+  .readout{
+    text-align: center;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  .readout .msg{
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--green);
+    min-height: 22px;
+    text-shadow: 0 0 12px rgba(61,255,138,0.35);
+    transition: color .2s ease;
+  }
+  .readout .msg.warn{ color: var(--amber); text-shadow: 0 0 12px rgba(255,176,32,0.3); }
+  .readout .msg.cold{ color: var(--red); text-shadow: 0 0 12px rgba(255,77,94,0.3); }
+
+  .readout .sub{
+    font-size: 10px;
+    color: var(--text-dim);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-top: 3px;
+  }
+
+  .meter{
+    display: flex;
+    gap: 3px;
+    justify-content: center;
+    margin: 14px 0 4px;
+    padding: 0 4px;
+  }
+
+  .seg{
+    height: 14px;
+    flex: 1;
+    max-width: 22px;
+    border-radius: 2px;
+    background: #10201a;
+    box-shadow: inset 0 0 0 1px #1c332a;
+    transition: background .25s ease, box-shadow .25s ease;
+  }
+  .seg.lit-red{ background: var(--red); box-shadow: 0 0 8px rgba(255,77,94,0.7); }
+  .seg.lit-amber{ background: var(--amber); box-shadow: 0 0 8px rgba(255,176,32,0.7); }
+  .seg.lit-green{ background: var(--green); box-shadow: 0 0 8px rgba(61,255,138,0.75); }
+
+  .meter-labels{
+    display: flex;
+    justify-content: space-between;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.1em;
+    color: var(--text-dim);
+    padding: 0 4px;
+    margin-bottom: 4px;
+  }
+
+  .stats{
+    display: flex;
+    justify-content: space-between;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: var(--text-dim);
+    letter-spacing: 0.08em;
+    padding-top: 10px;
+    margin-top: 8px;
+    border-top: 1px dashed #16281f;
+  }
+  .stats b{ color: var(--text); font-weight: 700; }
+
+  .controls{
+    display: flex;
+    gap: 8px;
+    padding: 16px 6px 4px;
+  }
+
+  input[type=number]{
+    flex: 1;
+    background: #0c1712;
+    border: 1px solid #1e3628;
+    color: var(--green);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 18px;
+    font-weight: 700;
+    text-align: center;
+    letter-spacing: 0.05em;
+    border-radius: 9px;
+    padding: 12px 8px;
+    outline: none;
+    transition: border-color .15s ease, box-shadow .15s ease;
+    -moz-appearance: textfield;
+  }
+  input[type=number]::-webkit-inner-spin-button,
+  input[type=number]::-webkit-outer-spin-button{ -webkit-appearance: none; margin: 0; }
+  input[type=number]::placeholder{ color: var(--text-dim); font-weight: 500; }
+  input[type=number]:focus{
+    border-color: var(--green);
+    box-shadow: 0 0 0 3px rgba(61,255,138,0.15);
+  }
+  input[disabled]{ opacity: .4; }
+
+  button{
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: 13px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    border: none;
+    border-radius: 9px;
+    padding: 12px 18px;
+    cursor: pointer;
+    background: linear-gradient(180deg, #4dffa0, #22c96b);
+    color: #04150c;
+    box-shadow: 0 6px 16px -6px rgba(61,255,138,0.6), inset 0 1px 0 rgba(255,255,255,0.4);
+    transition: transform .12s ease, box-shadow .12s ease;
+  }
+  button:hover{ transform: translateY(-1px); }
+  button:active{ transform: translateY(0); }
+  button:focus-visible{ outline: 2px solid #fff; outline-offset: 2px; }
+  button:disabled{ opacity: .4; cursor: not-allowed; transform: none; }
+
+  button.ghost{
+    background: transparent;
+    color: var(--text-dim);
+    box-shadow: inset 0 0 0 1px #1e3628;
+  }
+  button.ghost:hover{ color: var(--text); }
+
+  .log{
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 4px 6px 2px;
+    min-height: 26px;
+  }
+
+  .log-item{
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10.5px;
+    padding: 3px 7px;
+    border-radius: 5px;
+    background: #0d1a14;
+    box-shadow: inset 0 0 0 1px #1c332a;
+    color: var(--text-dim);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .log-item .arrow{ font-weight: 700; }
+  .log-item.up .arrow{ color: var(--amber); }
+  .log-item.down .arrow{ color: #6fb7ff; }
+  .log-item.hit{ color: var(--green); box-shadow: inset 0 0 0 1px var(--green-dim); }
+
+  .win-flash{
+    position: absolute; inset: 0;
+    background: radial-gradient(circle at 50% 45%, rgba(61,255,138,0.35), transparent 70%);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .4s ease;
+  }
+  .win-flash.active{ opacity: 1; animation: flashPulse 1.6s ease-in-out infinite; }
+  @keyframes flashPulse{ 0%,100%{ opacity: .5 } 50%{ opacity: 1 } }
+
+  .footer-note{
+    text-align: center;
+    font-size: 10px;
+    color: var(--text-dim);
+    letter-spacing: 0.08em;
+    padding: 12px 6px 2px;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    .sweep, .dot, .win-flash.active{ animation: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="device">
+  <div class="topbar">
+    <span class="brand"><span class="dot"></span> SIGNAL HUNTER</span>
+    <span id="range-label">RANGE 1–100</span>
+  </div>
+
+  <div class="screen">
+    <div class="scanlines"></div>
+    <div class="win-flash" id="winFlash"></div>
+
+    <div class="radar-wrap">
+      <svg class="radar" viewBox="0 0 300 300">
+        <circle class="ring" cx="150" cy="150" r="130"/>
+        <circle class="ring" cx="150" cy="150" r="97"/>
+        <circle class="ring" cx="150" cy="150" r="65"/>
+        <circle class="ring" cx="150" cy="150" r="32"/>
+        <line class="crosshair" x1="150" y1="20" x2="150" y2="280"/>
+        <line class="crosshair" x1="20" y1="150" x2="280" y2="150"/>
+
+        <g class="sweep" id="sweep">
+          <path d="M150,150 L150,20 A130,130 0 0,1 216,45 Z" fill="url(#sweepGrad)"/>
+        </g>
+        <defs>
+          <linearGradient id="sweepGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#3dff8a" stop-opacity="0"/>
+            <stop offset="100%" stop-color="#3dff8a" stop-opacity="0.25"/>
+          </linearGradient>
+        </defs>
+
+        <g id="blips"></g>
+        <circle class="center-target" cx="150" cy="150" r="4"/>
+      </svg>
+    </div>
+
+    <div class="readout">
+      <div class="msg" id="msg">AWAITING FIRST PING</div>
+      <div class="sub" id="sub">enter a number and lock on</div>
+    </div>
+
+    <div class="meter" id="meter"></div>
+    <div class="meter-labels"><span>COLD</span><span>PROXIMITY</span><span>HOT</span></div>
+
+    <div class="stats">
+      <span>TRIES <b id="tries">0</b></span>
+      <span>BEST <b id="best">—</b></span>
+      <span>STATUS <b id="status">SCANNING</b></span>
+    </div>
+  </div>
+
+  <div class="controls">
+    <input type="number" id="guessInput" min="1" max="100" placeholder="1–100" inputmode="numeric" autocomplete="off">
+    <button id="pingBtn">Ping</button>
+  </div>
+  <div class="controls" style="padding-top:0;">
+    <button class="ghost" id="resetBtn" style="flex:1;">New target</button>
+  </div>
+
+  <div class="log" id="log"></div>
+
+  <div class="footer-note">SIGNAL STRENGTH RISES AS YOU CLOSE IN ON THE TARGET FREQUENCY</div>
+</div>
+
+<script>
+  const MIN = 1, MAX = 100;
+  const maxDiff = MAX - MIN; // 99
+  let target = randomTarget();
+  let tries = 0;
+  let best = null;
+  let won = false;
+  let blipAngle = 0; // golden-angle spiral placement
+  const GOLDEN = 137.508;
+
+  const el = {
+    input: document.getElementById('guessInput'),
+    btn: document.getElementById('pingBtn'),
+    reset: document.getElementById('resetBtn'),
+    msg: document.getElementById('msg'),
+    sub: document.getElementById('sub'),
+    tries: document.getElementById('tries'),
+    best: document.getElementById('best'),
+    status: document.getElementById('status'),
+    log: document.getElementById('log'),
+    blips: document.getElementById('blips'),
+    meter: document.getElementById('meter'),
+    winFlash: document.getElementById('winFlash'),
+    sweep: document.getElementById('sweep'),
+  };
+
+  function randomTarget(){
+    return Math.floor(Math.random() * (MAX - MIN + 1)) + MIN;
+  }
+
+  function buildMeter(){
+    el.meter.innerHTML = '';
+    for(let i=0;i<10;i++){
+      const d = document.createElement('div');
+      d.className = 'seg';
+      el.meter.appendChild(d);
+    }
+  }
+  buildMeter();
+
+  function proximityOf(guess){
+    const diff = Math.abs(guess - target);
+    return { diff, proximity: 1 - diff / maxDiff };
+  }
+
+  function colorForProximity(p){
+    if(p > 0.75) return 'green';
+    if(p > 0.4) return 'amber';
+    return 'red';
+  }
+
+  function updateMeter(proximity){
+    const segs = el.meter.children;
+    const lit = Math.round(proximity * 10);
+    for(let i=0;i<10;i++){
+      segs[i].className = 'seg';
+      if(i < lit){
+        const p = (i+1)/10;
+        segs[i].classList.add('lit-' + colorForProximity(p));
+      }
+    }
+  }
+
+  function placeBlip(diff, colorClass){
+    blipAngle += GOLDEN;
+    const rad = blipAngle * Math.PI / 180;
+    const maxR = 128;
+    const r = (diff / maxDiff) * maxR;
+    const x = 150 + r * Math.cos(rad);
+    const y = 150 + r * Math.sin(rad);
+
+    const colorMap = { green: '#3dff8a', amber: '#ffb020', red: '#ff4d5e' };
+    const fill = colorMap[colorClass];
+
+    const ping = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    ping.setAttribute('cx', x); ping.setAttribute('cy', y); ping.setAttribute('r', 10);
+    ping.setAttribute('fill', 'none');
+    ping.setAttribute('stroke', fill);
+    ping.classList.add('blip-ping');
+    el.blips.appendChild(ping);
+    setTimeout(() => ping.remove(), 1000);
+
+    const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    dot.setAttribute('cx', x); dot.setAttribute('cy', y); dot.setAttribute('r', 4);
+    dot.setAttribute('fill', fill);
+    dot.classList.add('blip');
+    dot.style.filter = `drop-shadow(0 0 4px ${fill})`;
+    el.blips.appendChild(dot);
+  }
+
+  function addLog(guess, direction){
+    const item = document.createElement('div');
+    item.className = 'log-item ' + direction;
+    if(direction === 'hit'){
+      item.innerHTML = `<span class="arrow">✓</span> ${guess}`;
+    } else {
+      const arrow = direction === 'up' ? '↑' : '↓';
+      item.innerHTML = `<span class="arrow">${arrow}</span> ${guess}`;
+    }
+    el.log.prepend(item);
+  }
+
+  function setMessage(text, tone, sub){
+    el.msg.textContent = text;
+    el.msg.className = 'msg' + (tone ? ' ' + tone : '');
+    el.sub.textContent = sub || '';
+  }
+
+  function handleGuess(){
+    if(won) return;
+    const raw = el.input.value.trim();
+    if(raw === ''){
+      setMessage('NO INPUT DETECTED', 'warn', 'enter a value between 1 and 100');
+      return;
+    }
+    const guess = Number(raw);
+    if(!Number.isInteger(guess) || guess < MIN || guess > MAX){
+      setMessage('OUT OF RANGE', 'warn', `stay within ${MIN}–${MAX}`);
+      return;
+    }
+
+    tries++;
+    el.tries.textContent = tries;
+
+    const { diff, proximity } = proximityOf(guess);
+    if(best === null || diff < best) best = diff;
+    el.best.textContent = best === 0 ? 'LOCKED' : best;
+
+    const tone = colorForProximity(proximity);
+    updateMeter(proximity);
+
+    if(guess === target){
+      won = true;
+      placeBlip(0, 'green');
+      setMessage('TARGET LOCKED', null, `frequency ${target} confirmed in ${tries} ${tries === 1 ? 'ping' : 'pings'}`);
+      el.status.textContent = 'LOCKED';
+      el.winFlash.classList.add('active');
+      el.sweep.style.animationPlayState = 'paused';
+      el.input.disabled = true;
+      el.btn.disabled = true;
+      addLog(guess, 'hit');
+      return;
+    }
+
+    placeBlip(diff, tone);
+
+    const direction = guess < target ? 'up' : 'down';
+    addLog(guess, direction);
+
+    const wordFor = {
+      green: guess < target ? 'VERY WARM — nudge higher' : 'VERY WARM — nudge lower',
+      amber: guess < target ? 'WARM — go higher' : 'WARM — go lower',
+      red: guess < target ? 'COLD — go much higher' : 'COLD — go much lower',
+    };
+    const toneClass = { green: null, amber: 'warn', red: 'cold' }[tone];
+    setMessage(wordFor[tone].split(' — ')[0], toneClass, wordFor[tone].split(' — ')[1]);
+
+    el.input.value = '';
+    el.input.focus();
+  }
+
+  el.btn.addEventListener('click', handleGuess);
+  el.input.addEventListener('keydown', (e) => {
+    if(e.key === 'Enter') handleGuess();
+  });
+
+  el.reset.addEventListener('click', () => {
+    target = randomTarget();
+    tries = 0;
+    best = null;
+    won = false;
+    blipAngle = 0;
+    el.tries.textContent = '0';
+    el.best.textContent = '—';
+    el.status.textContent = 'SCANNING';
+    el.log.innerHTML = '';
+    el.blips.innerHTML = '';
+    el.input.disabled = false;
+    el.btn.disabled = false;
+    el.input.value = '';
+    el.winFlash.classList.remove('active');
+    el.sweep.style.animationPlayState = 'running';
+    buildMeter();
+    setMessage('AWAITING FIRST PING', null, 'enter a number and lock on');
+    el.input.focus();
+  });
+
+  el.input.focus();
+</script>
+
+</body>
+</html>
